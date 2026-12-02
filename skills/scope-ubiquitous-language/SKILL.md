@@ -1,6 +1,6 @@
 ---
 name: scope-ubiquitous-language
-description: Review a project scope markdown file: build agreed_terms.md (ubiquitous language), flag vague or misaligned parts with fixes, and update the scope with agreed decisions.
+description: "Review a project scope markdown file: build agreed_terms.md (ubiquitous language), flag vague or misaligned parts with fixes, and update the scope with agreed decisions."
 ---
 
 # Scope review with Ubiquitous Language

@@ -1,6 +1,6 @@
 ---
 name: define-mvp
-description: Define a project's MVP from its scope file: ask scenario-based questions to prioritize features, keep MVP features in the scope, and move the rest to backlog.md.
+description: "Define a project's MVP from its scope file: ask scenario-based questions to prioritize features, keep MVP features in the scope, and move the rest to backlog.md."
 ---
 
 # Define the MVP

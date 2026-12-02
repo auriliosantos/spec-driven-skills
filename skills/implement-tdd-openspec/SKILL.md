@@ -1,6 +1,6 @@
 ---
 name: implement-tdd-openspec
-description: Implement an OpenSpec change proposal with strict red-green-refactor TDD, following project-conventions.md and tech-stack.md, then verify it against the proposal and archive it.
+description: "Implement an OpenSpec change proposal with strict red-green-refactor TDD, following project-conventions.md and tech-stack.md, then have it adversarially reviewed and archive it."
 ---
 
 # Implement an OpenSpec change with TDD
@@ -82,12 +82,21 @@ All of these must hold before archiving:
 - [ ] **Proposal check:** the diff implements everything in "What Changes" and the spec deltas; nothing beyond them; the decisions in `design.md` were followed; affected code matches "Impact" (or the proposal was updated with approval)
 - [ ] The "Review checklist" items from `project-conventions.md` pass
 
-For larger or riskier changes, offer an independent review: a fresh agent (subagent) that hasn't seen the implementation compares the diff against the proposal, the specs and the conventions. Fix what it finds, or discuss it with the user.
-
 If anything fails, go back to step 3. Don't archive a partly done change.
 
+### 5.1 Independent adversarial review
+Once the checklist passes, run the `adversarial-review` skill with the change-id. It must run in a **clean context** that hasn't seen this implementation. In Claude Code the skill forks its own subagent; in other agents, start a fresh subagent or ask the user to run it in a new session. Don't pass it your notes or explanations: the code and the specs must stand on their own.
+
+Then act on its report (`reviews/<change-id>-<date>.md`):
+- **Request changes** (any Blocker), or **Approve with changes** (Majors): show the findings to the user. Fix the ones they accept with the same red → green → refactor cycle: a fix that changes behavior starts with a failing test. Then run `adversarial-review` again. It re-checks the earlier findings and reviews only the new diff.
+- Findings the user rejects: note them and the reason in the report's follow-up, or in `design.md` if the decision matters for the future.
+- **Approve**: list any Minor, Nit or Question items for the user and continue.
+- Stop after 3 review rounds without reaching Approve, and ask the user how to proceed.
+
+The user can skip the review explicitly. Record that in the step 7 report.
+
 ## 6. Archive
-- Show a short summary (scenarios covered, tests added, files changed) and **ask for confirmation**. Archiving merges the deltas into `openspec/specs/`.
+- Show a short summary (scenarios covered, tests added, files changed, review verdict) and **ask for confirmation**. Archiving merges the deltas into `openspec/specs/`.
 - Run the project's archive command, usually `openspec archive <change-id>`. Follow `openspec/AGENTS.md` if it says otherwise.
 - Run `openspec validate --strict` on the resulting specs, and check that the change moved to `openspec/changes/archive/`.
 - Update `implementation-plan.md`: set the status to `done`, and note the archive date.
@@ -98,6 +107,7 @@ Finish briefly with:
 - Change implemented and archived (or what's blocking it)
 - Number of tests added, by level
 - Files changed (for example `git diff --stat main...HEAD`)
+- Review verdict and report path, findings fixed and findings rejected (or that the user skipped the review)
 - Any proposal updates made during implementation, and why
 - Follow-ups noticed but left out of scope
 - The next change in `implementation-plan.md` whose dependencies are now met

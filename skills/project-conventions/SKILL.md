@@ -1,6 +1,6 @@
 ---
 name: project-conventions
-description: Read tech-stack.md, research official and community conventions for each language and framework (style, naming, folder structure, tooling), and write project-conventions.md.
+description: "Read tech-stack.md, research official and community conventions for each language and framework (style, naming, folder structure, tooling), and write project-conventions.md."
 ---
 
 # Project conventions

@@ -1,6 +1,6 @@
 ---
 name: propose-tech-stack
-description: Analyse a project scope, ask about maintainability, budget, user volume and other requirements, then propose a justified tech-stack.md.
+description: "Analyse a project scope, ask about maintainability, budget, user volume and other requirements, then propose a justified tech-stack.md."
 ---
 
 # Propose a tech stack

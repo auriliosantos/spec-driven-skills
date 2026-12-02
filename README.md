@@ -1,6 +1,6 @@
 # Spec-Driven Skills
 
-Six agent skills that take a project from a **scope document** to **tested, spec-driven code**. Each skill does one step, writes its result to a markdown file, and the next skill reads it.
+Seven agent skills that take a project from a **scope document** to **tested, spec-driven code**. Each skill does one step, writes its result to a markdown file, and the next skill reads it.
 
 They follow the open [Agent Skills](https://agentskills.io) format (`SKILL.md` folders), so they work in **Claude Code**, **OpenAI Codex**, **Google Antigravity (`agy`)** and **OpenCode**.
 
@@ -13,6 +13,7 @@ scope.md
    ├─ 4. project-conventions ────────► project-conventions.md
    ├─ 5. implementation-plan-openspec ► implementation-plan.md, openspec/changes/*
    └─ 6. implement-tdd-openspec ─────► tested code, archived OpenSpec change  (repeat per change)
+          └─ 7. adversarial-review ──► reviews/<change>-<date>.md  (clean context, read-only)
 ```
 
 ## The skills
@@ -24,7 +25,8 @@ scope.md
 | 3 | [`propose-tech-stack`](skills/propose-tech-stack/SKILL.md) | Asks about maintainability (team, skills, lifespan, ops), budget and user load. Compares 2–3 stack options and avoids over-engineering. Ties every choice to a requirement. | `tech-stack.md` |
 | 4 | [`project-conventions`](skills/project-conventions/SKILL.md) | Researches official and community conventions for each language and framework in the stack (e.g. PEP 8 and Ruff for Python): formatting, naming, folder structure, testing, git workflow. Maps each rule to a tool setting. On an existing codebase it documents what's actually there. | `project-conventions.md` |
 | 5 | [`implementation-plan-openspec`](skills/implementation-plan-openspec/SKILL.md) | Breaks the MVP into small, ordered [OpenSpec](https://github.com/Fission-AI/OpenSpec) change proposals. **Greenfield** mode applies YAGNI and starts with a walking skeleton. **Brownfield** mode maps the existing code first and never proposes removing code unless you ask. | `implementation-plan.md`, `openspec/changes/<id>/` |
-| 6 | [`implement-tdd-openspec`](skills/implement-tdd-openspec/SKILL.md) | Implements one OpenSpec change with strict red → green → refactor, following the conventions. Maps each scenario to a test, never weakens a test to make it pass, checks the result against the proposal, then archives the change. | Code + tests, archived change |
+| 6 | [`implement-tdd-openspec`](skills/implement-tdd-openspec/SKILL.md) | Implements one OpenSpec change with strict red → green → refactor, following the conventions. Maps each scenario to a test, never weakens a test to make it pass, checks the result against the proposal, has it adversarially reviewed (skill 7), fixes accepted findings test-first, then archives the change. | Code + tests, archived change |
+| 7 | [`adversarial-review`](skills/adversarial-review/SKILL.md) | Read-only review in a **clean context** of everything since the branch left `main` (or a given ref/change-id). Checks spec coverage both ways, test integrity, correctness, security/LGPD, tech stack, conventions and folder structure. Tries to refute each finding before reporting it. Every finding needs a location, a cited rule and a failure scenario. Reports by severity (Blocker / Major / Minor / Nit / Question) with a proposed fix and why it matters. Never edits code. Also usable on its own. | `reviews/<change>-<date>.md` with a verdict |
 
 **Shared principles:** the skills propose and you decide. Nothing is applied without your confirmation. Content is never silently dropped, and every decision goes into a `## Decisions log` in the scope. Output follows the language of your scope (e.g. Portuguese), while OpenSpec keywords stay in English.
 
@@ -62,7 +64,14 @@ It proposes 6 changes: `add-walking-skeleton` → `add-patient-registry` → `ad
 > /implement-tdd-openspec add-patient-registry
 > ...
 ```
-Each run implements one change test-first, checks it against the proposal, asks before archiving, and tells you which change is next.
+Each run implements one change test-first and checks it against the proposal. It then calls `adversarial-review` in a fresh context. Say the review finds that a new endpoint logs the patient's CPF (Blocker) and that one scenario has no test (Major). You accept both, the fixes are made test-first, and a re-review checks only those findings and the new diff. Then it asks before archiving and tells you which change is next.
+
+You can also run the review on its own, on any branch:
+
+```text
+> /adversarial-review            # everything since the branch left main
+> /adversarial-review HEAD~3     # or a ref, a commit range, or a change-id
+```
 
 > Invocation differs slightly per agent: `/skill-name` in Claude Code and Antigravity, `$skill-name` (or `/skills`) in Codex. In OpenCode you can also just ask ("run the define-mvp skill on scope.md"). Every agent can also pick the right skill from a plain request.
 
@@ -148,7 +157,8 @@ OpenCode reads `~/.config/opencode/skills/` and `.opencode/skills/`. It **also**
 - **OpenSpec** (for skills 5 and 6): install the [OpenSpec CLI](https://github.com/Fission-AI/OpenSpec) and run `openspec init` in your project. Without it, the skills write the standard OpenSpec layout by hand and validate it manually. If your project has `openspec/AGENTS.md`, the skills follow it over their own templates, so they adapt to your OpenSpec version.
 - **Web search** helps skills 3 and 4 check current versions, pricing and style guides. Without it, they mark facts as `(verify)`.
 - **Questions:** the skills use structured multiple-choice questions where the agent supports them (e.g. `AskUserQuestion` in Claude Code), and plain numbered questions elsewhere.
-- Skills 1–4 work with any stack; skills 5–6 assume an OpenSpec workflow.
+- Skills 1–4 work with any stack; skills 5–6 assume an OpenSpec workflow. Skill 7 works on any git repo and uses whichever standards files exist.
+- **Clean context for reviews:** in Claude Code, `adversarial-review` runs as a forked subagent (`context: fork`) without your conversation history, with editing tools disabled. Other agents ignore those frontmatter fields, so run it in a fresh subagent or a new session.
 
 ## Repository layout
 

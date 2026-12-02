@@ -1,6 +1,6 @@
 ---
 name: implementation-plan-openspec
-description: Turn a scope and tech-stack.md into an ordered implementation plan of OpenSpec change proposals. Greenfield mode applies YAGNI; brownfield mode never proposes removing existing code.
+description: "Turn a scope and tech-stack.md into an ordered implementation plan of OpenSpec change proposals. Greenfield mode applies YAGNI; brownfield mode never proposes removing existing code."
 ---
 
 # Implementation plan as OpenSpec proposals

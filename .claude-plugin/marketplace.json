@@ -1,0 +1,12 @@
+{
+  "name": "spec-driven-skills",
+  "description": "Spec-driven development skills: from project scope to tested code.",
+  "owner": { "name": "Aurilio Santos" },
+  "plugins": [
+    {
+      "name": "spec-driven-skills",
+      "source": "./",
+      "description": "Scope review, MVP, tech stack, conventions, OpenSpec plan and TDD implementation skills."
+    }
+  ]
+}

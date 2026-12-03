@@ -1,7 +1,7 @@
 {
   "name": "spec-driven-skills",
-  "description": "Seven agent skills that take a project from a scope document to tested, reviewed, spec-driven code: ubiquitous language, MVP, tech stack, conventions, OpenSpec plan, TDD implementation and adversarial review.",
-  "version": "1.1.0",
+  "description": "Eight agent skills that take a project from a scope document to tested, reviewed, spec-driven code merged through GitHub pull requests: ubiquitous language, MVP, tech stack, conventions, OpenSpec plan, TDD implementation, adversarial review and shipping.",
+  "version": "1.2.0",
   "author": { "name": "Aurilio Santos" },
   "repository": "https://github.com/auriliosantos/spec-driven-skills",
   "license": "MIT",

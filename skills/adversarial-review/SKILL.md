@@ -1,7 +1,7 @@
 ---
 name: adversarial-review
-description: "Adversarial, read-only code review of the current changes against the OpenSpec proposal, project conventions, tech stack and folder structure. Reports verified findings by severity with proposed fixes; never edits code."
-argument-hint: "[change-id | base-ref | commit-range]"
+description: "Adversarial, read-only review of a pull request (or local changes) against the OpenSpec proposal, project conventions, tech stack and folder structure. Posts verified findings by severity, with proposed fixes, as a comment-only PR review; never edits code or approves."
+argument-hint: "[pr-number | change-id | base-ref | commit-range]"
 context: fork
 agent: general-purpose
 background: false
@@ -12,21 +12,37 @@ disallowed-tools: Edit, NotebookEdit
 
 Review what changed as a skeptical, independent reviewer. Assume the change is wrong until the evidence says otherwise, then try to refute each problem you find before reporting it. You **report**; you never fix.
 
-**Argument (optional):** an OpenSpec change-id, a base ref (`main`, `HEAD~1`), or a commit range (`abc123..def456`).
+**Argument (optional):** a pull request number, an OpenSpec change-id, a base ref (`main`, `HEAD~1`), or a commit range (`abc123..def456`).
 
-**Output:** `reviews/<change-id or branch>-<YYYY-MM-DD>.md`, plus a short summary with the verdict.
+**Output:**
+- A **comment-only review on the pull request**, with inline comments on the lines concerned (when reviewing a PR)
+- `reviews/<change-id or branch>-<YYYY-MM-DD>.md`, a local copy of the full report
+- A short summary with the verdict
 
 ## Isolation and read-only rules
 - **Run in a clean context.** In Claude Code this skill runs as a forked subagent with no conversation history. In other agents, run it in a fresh subagent if one is available, otherwise in a new session. Never review in the same context that wrote the code.
 - **Inputs come only from the repository:** the diff, the files it touches, `project-conventions.md`, `tech-stack.md`, `agreed_terms.md`, the OpenSpec change and specs, the scope's MVP section. Don't rely on the implementer's explanations, chat or notes; the code and the specs must stand on their own.
-- **Read-only.** Don't edit, format, stage, commit, stash, check out, reset or install anything. Read-only commands are fine: `git diff`, `git log`, `git show`, `git merge-base`, search, and running the existing tests, linters and type checkers (without auto-fix flags such as `--fix` or `--write`).
-- **The only file you write is the report.**
+- **Read-only.** Don't edit, format, stage, commit, push, stash, check out, reset or install anything. Read-only commands are fine: `git fetch`, `git diff`, `git log`, `git show`, `git merge-base`, search, `gh pr view/diff/checks`, and running the existing tests, linters and type checkers (without auto-fix flags such as `--fix` or `--write`).
+- **The only things you write are the report file and the PR review.** The review is always comment-only (`COMMENT`), never `APPROVE` or `REQUEST_CHANGES`: the agent shares the author's GitHub account, GitHub doesn't let authors approve their own PRs, and merge approval belongs to the human. Don't resolve review threads, edit the PR, add labels, or merge.
 
 ## 1. Determine what changed
+**Find the pull request.** Use the PR number if given. Otherwise look for an open PR for the current branch or for the change-id's branch (`gh pr view --json number,url,baseRefName,headRefName,headRefOid,isDraft,title,body`, or `gh pr list --head <branch>`). If the GitHub CLI isn't available or signed in, or there's no PR, review locally (below) and skip posting.
+
+**PR mode (preferred)**
+- The diff under review is the PR's diff against its base: `git fetch origin <base> <head-branch>`, then `git diff origin/<base>...<headRefOid>` (or `gh pr diff <n>`). Record the reviewed head sha (`headRefOid`).
+- Read files as they are at the PR head with `git show <headRefOid>:<path>`, so you never need to check anything out.
+- Run tests and tools locally only if the current checkout is exactly the PR head (`git rev-parse HEAD` equals `headRefOid` and the tree is clean). Otherwise use the PR's CI results (`gh pr checks <n>`) and say so under "Review limits".
+- Uncommitted local changes are not part of the PR. Ignore them, and mention them in "Review limits" if present.
+- Read the PR's earlier reviews and comments (`gh pr view <n> --comments`, or `gh api repos/{owner}/{repo}/pulls/<n>/reviews`) to detect a re-review (step 8).
+
+**Local mode (no PR)**
 - **Base:** if an argument is given, use it. If it's a change-id, also use that change's proposal and tasks. Otherwise use `git merge-base <default-branch> HEAD` as the base, where the default branch is `main` or `master` (or what `git symbolic-ref refs/remotes/origin/HEAD` says).
 - The diff under review = base → `HEAD` **plus** uncommitted and untracked changes (`git diff <base>`, `git status --porcelain`).
 - If you're on the default branch with nothing ahead of it, review the last commit (`HEAD~1..HEAD`) plus uncommitted changes, and say so in the report.
-- **Find the proposal:** the argument; otherwise the change-id in the branch name; otherwise an open change in `openspec/changes/` whose "Affected code" matches the diff. If none fits, review without a proposal and say so.
+
+**Both modes**
+- **Find the proposal:** the argument; otherwise the change-id in the PR title or branch name; otherwise an open change in `openspec/changes/` whose "Affected code" matches the diff. If none fits, review without a proposal and say so.
+- Also check the PR itself against the "Git workflow" section of `project-conventions.md`: branch name, PR title format, size, body filled in (template, scenario → test table), commit messages, and that the branch is up to date with its base. Report problems as Minor findings (Major if the PR mixes unrelated changes).
 - List the files changed with lines added/removed, and note the mode (greenfield or brownfield, from `implementation-plan.md` or the repo history).
 - **Large diffs (over ~1,500 changed lines):** review the riskiest files first (security, data access, migrations, public APIs, domain logic), then the rest. Say in the report if anything got only a light pass.
 
@@ -110,7 +126,7 @@ Create `reviews/` if needed. Use stable IDs (B1, M1, m1, N1, Q1) so a fix round 
 ```markdown
 # Adversarial Review — <change-id or branch>
 
-> Date: <YYYY-MM-DD> · Base: <ref> (<sha>) → HEAD (<sha>) [+ uncommitted]
+> Date: <YYYY-MM-DD> · PR: #<n> <url> | none · Base: <ref> (<sha>) → Head: <sha> [+ uncommitted]
 > Proposal: openspec/changes/<id> | none found · Mode: greenfield | brownfield
 > Verdict: **Request changes** | **Approve with changes** | **Approve**
 
@@ -149,16 +165,42 @@ Create `reviews/` if needed. Use stable IDs (B1, M1, m1, N1, Q1) so a fix round 
 
 **Verdict rule:** any Blocker → **Request changes**. Majors but no Blockers → **Approve with changes**. Only Minor, Nit or Question → **Approve** (listing them). A Plausible finding counts toward the verdict only if it's Blocker severity, and then the verdict says so.
 
-## 8. Re-review mode
-If a previous report for the same change exists in `reviews/`, this is a re-review:
-- Check each earlier finding: **fixed**, **not fixed**, or **partly fixed**, with evidence.
-- Review only the diff since the previous review's HEAD sha for new problems.
-- Write a new dated report that links to the previous one.
+## 8. Post the review on the pull request (PR mode)
+Post **one** review with event `COMMENT`, through the API so inline comments go with it:
 
-## 9. Return
-Reply with: the verdict, counts per severity, the IDs and titles of Blockers and Majors, and the report path. Nothing else: the caller reads the file for details.
+```bash
+gh api repos/{owner}/{repo}/pulls/<n>/reviews --method POST --input review.json
+```
+
+`review.json` (write it to a temporary file outside the repository, for example under `/tmp`):
+```json
+{
+  "commit_id": "<reviewed head sha>",
+  "event": "COMMENT",
+  "body": "<!-- adversarial-review verdict=<approve|approve-with-changes|request-changes> head=<sha> -->\n## Adversarial review: <Verdict>\n<summary, counts per severity, mechanical checks, spec coverage table, Questions, pre-existing issues, review limits>",
+  "comments": [
+    { "path": "src/booking/service.py", "line": 58, "side": "RIGHT",
+      "body": "**B1 · Blocker · Confirmed**: <title>\n\n<problem, rule with source, failure scenario, proposed fix, why fix it>" }
+  ]
+}
+```
+- The first line of the body must be the hidden marker exactly as shown: `ship-change` uses it to find the latest verdict and the head sha it applies to.
+- Put each finding as an inline comment on a line **inside the diff** (use `start_line` + `line` for ranges). Findings on lines outside the diff, or on the PR as a whole, go in the review body.
+- If the inline post is rejected (for example a line not in the diff), move those findings into the body and post again. Never post more than one review per run.
+- If posting fails entirely, say so in the summary; the report file still stands.
+
+## 9. Re-review mode
+If an earlier agent review exists on the PR (a review whose body starts with `<!-- adversarial-review`), or an earlier report for the same change exists in `reviews/`, this is a re-review:
+- Check each earlier finding: **fixed**, **not fixed**, or **partly fixed**, with evidence (commits that mention the finding ID, and the code at the new head). Take into account the author's PR comments marking findings as rejected or deferred; don't re-raise a rejected finding unless you have new evidence, and keep its severity visible in the summary.
+- Review only the diff since the previous review's head sha for new problems (`git diff <previous-head>...<new-head>`). If that history was rewritten (the old sha is gone), review the whole PR again and say so.
+- Keep the earlier finding IDs; number new findings after them.
+- Write a new dated report that links to the previous one, and post a new review.
+
+## 10. Return
+Reply with: the verdict, counts per severity, the IDs and titles of Blockers and Majors, the PR review link, and the report path. Nothing else: the caller reads the PR or the file for details.
 
 ## Guardrails
 - Every finding needs a location, a rule with its source, and a failure scenario. Without a source or scenario it's an opinion: leave it out, or put it under Questions.
 - Review the change, not the author. No speculation about intent beyond what Questions are for.
+- The local report in `reviews/` is a working copy; the PR review is the record. Don't commit the report yourself.
 - Keep the user's language for prose. Code, paths and OpenSpec keywords stay as they are.

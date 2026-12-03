@@ -6,7 +6,7 @@
     {
       "name": "spec-driven-skills",
       "source": "./",
-      "description": "Scope review, MVP, tech stack, conventions, OpenSpec plan, TDD implementation and adversarial review skills."
+      "description": "Scope review, MVP, tech stack, conventions, OpenSpec plan, TDD implementation, adversarial PR review and ship skills."
     }
   ]
 }

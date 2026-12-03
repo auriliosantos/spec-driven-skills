@@ -1,6 +1,6 @@
 # Spec-Driven Skills
 
-Seven agent skills that take a project from a **scope document** to **tested, spec-driven code**. Each skill does one step, writes its result to a markdown file, and the next skill reads it.
+Eight agent skills that take a project from a **scope document** to **tested, reviewed, spec-driven code merged through GitHub pull requests**. Each skill does one step, writes its result to a markdown file (or a branch and PR), and the next skill reads it.
 
 They follow the open [Agent Skills](https://agentskills.io) format (`SKILL.md` folders), so they work in **Claude Code**, **OpenAI Codex**, **Google Antigravity (`agy`)** and **OpenCode**.
 
@@ -12,8 +12,13 @@ scope.md
    ├─ 3. propose-tech-stack ─────────► tech-stack.md
    ├─ 4. project-conventions ────────► project-conventions.md
    ├─ 5. implementation-plan-openspec ► implementation-plan.md, openspec/changes/*
-   └─ 6. implement-tdd-openspec ─────► tested code, archived OpenSpec change  (repeat per change)
-          └─ 7. adversarial-review ──► reviews/<change>-<date>.md  (clean context, read-only)
+   │
+   │  per change:
+   ├─ 6. implement-tdd-openspec ─────► branch feat/<change> + pull request (TDD commits)
+   ├─ 7. adversarial-review ─────────► comment-only PR review + reviews/<change>-<date>.md
+   │      (fix findings with 6, re-review with 7)
+   └─ 8. ship-change ────────────────► archive OpenSpec change, squash-merge into main
+                                       (only after your explicit go-ahead)
 ```
 
 ## The skills
@@ -25,10 +30,11 @@ scope.md
 | 3 | [`propose-tech-stack`](skills/propose-tech-stack/SKILL.md) | Asks about maintainability (team, skills, lifespan, ops), budget and user load. Compares 2–3 stack options and avoids over-engineering. Ties every choice to a requirement. | `tech-stack.md` |
 | 4 | [`project-conventions`](skills/project-conventions/SKILL.md) | Researches official and community conventions for each language and framework in the stack (e.g. PEP 8 and Ruff for Python): formatting, naming, folder structure, testing, git workflow. Maps each rule to a tool setting. On an existing codebase it documents what's actually there. | `project-conventions.md` |
 | 5 | [`implementation-plan-openspec`](skills/implementation-plan-openspec/SKILL.md) | Breaks the MVP into small, ordered [OpenSpec](https://github.com/Fission-AI/OpenSpec) change proposals. **Greenfield** mode applies YAGNI and starts with a walking skeleton. **Brownfield** mode maps the existing code first and never proposes removing code unless you ask. | `implementation-plan.md`, `openspec/changes/<id>/` |
-| 6 | [`implement-tdd-openspec`](skills/implement-tdd-openspec/SKILL.md) | Implements one OpenSpec change with strict red → green → refactor, following the conventions. Maps each scenario to a test, never weakens a test to make it pass, checks the result against the proposal, has it adversarially reviewed (skill 7), fixes accepted findings test-first, then archives the change. | Code + tests, archived change |
-| 7 | [`adversarial-review`](skills/adversarial-review/SKILL.md) | Read-only review in a **clean context** of everything since the branch left `main` (or a given ref/change-id). Checks spec coverage both ways, test integrity, correctness, security/LGPD, tech stack, conventions and folder structure. Tries to refute each finding before reporting it. Every finding needs a location, a cited rule and a failure scenario. Reports by severity (Blocker / Major / Minor / Nit / Question) with a proposed fix and why it matters. Never edits code. Also usable on its own. | `reviews/<change>-<date>.md` with a verdict |
+| 6 | [`implement-tdd-openspec`](skills/implement-tdd-openspec/SKILL.md) | Creates a branch from fresh `main` and opens a draft PR. Implements one OpenSpec change with strict red → green → refactor, following the conventions: maps each scenario to a test and never weakens a test to make it pass. Checks the result against the proposal, has it reviewed (skill 7) and fixes accepted findings test-first. Run it again on the same branch to resume. Never merges. | Branch + pull request ready to merge |
+| 7 | [`adversarial-review`](skills/adversarial-review/SKILL.md) | Read-only review of the **pull request** in a **clean context**. Checks spec coverage both ways, test integrity, correctness, security/LGPD, tech stack, conventions, folder structure and the PR itself. Tries to refute each finding before reporting it. Every finding needs a location, a cited rule and a failure scenario. Posts findings by severity (Blocker / Major / Minor / Nit / Question) as a **comment-only** PR review with inline comments, each with a proposed fix and why it matters. Never edits code or approves. Also works without a PR, on local changes. | PR review with a verdict, local `reviews/<change>-<date>.md` |
+| 8 | [`ship-change`](skills/ship-change/SKILL.md) | Checks that the PR is ready: current review verdict, CI, unresolved threads, up to date with `main`, OpenSpec valid, and whether the README needs updating (if so, it drafts the update for your approval). Shows you the results and the exact squash commit, and waits for **your explicit go-ahead**. Then it archives the OpenSpec change, merges (squash by default), deletes the branch and updates the plan. Never bypasses branch protection. Only runs when you call it. | Merged PR, archived change |
 
-**Shared principles:** the skills propose and you decide. Nothing is applied without your confirmation. Content is never silently dropped, and every decision goes into a `## Decisions log` in the scope. Output follows the language of your scope (e.g. Portuguese), while OpenSpec keywords stay in English.
+**Shared principles:** the skills propose and you decide. Nothing is applied without your confirmation, and nothing reaches `main` without your explicit go-ahead. Content is never silently dropped, and every decision goes into a `## Decisions log` in the scope. Output follows the language of your scope (e.g. Portuguese), while OpenSpec keywords stay in English.
 
 ## Example: using them together
 
@@ -64,14 +70,38 @@ It proposes 6 changes: `add-walking-skeleton` → `add-patient-registry` → `ad
 > /implement-tdd-openspec add-patient-registry
 > ...
 ```
-Each run implements one change test-first and checks it against the proposal. It then calls `adversarial-review` in a fresh context. Say the review finds that a new endpoint logs the patient's CPF (Blocker) and that one scenario has no test (Major). You accept both, the fixes are made test-first, and a re-review checks only those findings and the new diff. Then it asks before archiving and tells you which change is next.
-
-You can also run the review on its own, on any branch:
+Each run creates `feat/<change-id>` from fresh `main` and opens a draft PR. It implements the change test-first, pushing as it goes so CI runs, and checks the result against the proposal. Then it marks the PR ready and calls `adversarial-review` in a fresh context. Say the review posts two inline comments on the PR: a new endpoint logs the patient's CPF (Blocker), and one scenario has no test (Major). You accept both. The fixes are made test-first in new commits that mention `B1` and `M1`, and a re-review checks only those findings and the new commits. The PR ends ready to merge.
 
 ```text
-> /adversarial-review            # everything since the branch left main
-> /adversarial-review HEAD~3     # or a ref, a commit range, or a change-id
+> /ship-change 12
 ```
+It checks the review verdict, CI, open threads and whether the branch is up to date, and shows you the exact squash commit, `feat(booking): add appointment booking (add-appointment-booking)`. You say "merge". It archives the OpenSpec change, squash-merges, deletes the branch and tells you which change is next.
+
+You can also run the review on its own:
+
+```text
+> /adversarial-review 12          # a pull request
+> /adversarial-review             # or local changes since the branch left main
+> /adversarial-review HEAD~3      # or a ref, a commit range, or a change-id
+```
+
+## GitHub flow
+
+The skills follow a short-lived-branch workflow. `project-conventions` writes the rules into the "Git workflow" section of `project-conventions.md`, which skills 6–8 follow, and can set up the GitHub side for you.
+
+| | Default |
+|---|---|
+| Branches | One OpenSpec change per branch and PR, created from fresh `origin/main`, named `<type>/<change-id>` |
+| Commits | Conventional Commits mentioning the change-id; red-test commits are fine on the branch |
+| Pull requests | Draft from the first commit (so CI runs), ready when done, about 400 changed lines at most, body from the PR template |
+| Review | Agent reviews are **comment-only**: they run on the author's GitHub account, and GitHub doesn't let authors approve their own PRs |
+| Merge | **Squash** (one commit per change on `main`), branch up to date first, branch deleted after |
+| Merge approval | **Always a human**, explicitly, through `ship-change` |
+| Never | Commit to or force-push `main`, merge with failing CI, bypass branch protection |
+
+Why squash: one change gives one commit on `main` that passed CI as a whole, so `git bisect` stays reliable and the TDD red commits never reach `main`. The step-by-step history stays in the PR. If a project prefers merge commits or rebase-and-merge, it sets that in `project-conventions.md`.
+
+`project-conventions` can also create a PR template, `CODEOWNERS` and a CI workflow, and apply the repository's merge settings and branch protection (squash only, required checks, no force pushes). It asks before changing any repository setting.
 
 > Invocation differs slightly per agent: `/skill-name` in Claude Code and Antigravity, `$skill-name` (or `/skills`) in Codex. In OpenCode you can also just ask ("run the define-mvp skill on scope.md"). Every agent can also pick the right skill from a plain request.
 
@@ -154,11 +184,13 @@ OpenCode reads `~/.config/opencode/skills/` and `.opencode/skills/`. It **also**
 
 ## Requirements and notes
 
-- **OpenSpec** (for skills 5 and 6): install the [OpenSpec CLI](https://github.com/Fission-AI/OpenSpec) and run `openspec init` in your project. Without it, the skills write the standard OpenSpec layout by hand and validate it manually. If your project has `openspec/AGENTS.md`, the skills follow it over their own templates, so they adapt to your OpenSpec version.
+- **OpenSpec** (for skills 5, 6 and 8): install the [OpenSpec CLI](https://github.com/Fission-AI/OpenSpec) and run `openspec init` in your project. Without it, the skills write the standard OpenSpec layout by hand and validate it manually. If your project has `openspec/AGENTS.md`, the skills follow it over their own templates, so they adapt to your OpenSpec version.
 - **Web search** helps skills 3 and 4 check current versions, pricing and style guides. Without it, they mark facts as `(verify)`.
 - **Questions:** the skills use structured multiple-choice questions where the agent supports them (e.g. `AskUserQuestion` in Claude Code), and plain numbered questions elsewhere.
-- Skills 1–4 work with any stack; skills 5–6 assume an OpenSpec workflow. Skill 7 works on any git repo and uses whichever standards files exist.
+- **GitHub CLI** (for skills 6–8): install [`gh`](https://cli.github.com) and run `gh auth login`. Without it, skills 6 and 7 fall back to plain git and local reports, and give you links for the GitHub steps; `ship-change` needs it.
+- Skills 1–4 work with any stack; skills 5, 6 and 8 assume an OpenSpec workflow. Skill 7 works on any git repo and uses whichever standards files exist.
 - **Clean context for reviews:** in Claude Code, `adversarial-review` runs as a forked subagent (`context: fork`) without your conversation history, with editing tools disabled. Other agents ignore those frontmatter fields, so run it in a fresh subagent or a new session.
+- **Merges only on request:** in Claude Code, `ship-change` has `disable-model-invocation: true`, so it only runs when you type `/ship-change`. In other agents the skill itself still refuses to merge without your explicit go-ahead.
 
 ## Repository layout
 

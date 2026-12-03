@@ -1,6 +1,6 @@
 ---
 name: project-conventions
-description: "Read tech-stack.md, research official and community conventions for each language and framework (style, naming, folder structure, tooling), and write project-conventions.md."
+description: "Read tech-stack.md, research official and community conventions for each language and framework (style, naming, folder structure, tooling, git workflow), and write project-conventions.md."
 ---
 
 # Project conventions
@@ -30,6 +30,7 @@ Turn the agreed tech stack into one practical conventions document: how code is 
   - Sample about 5–10 representative files per language for indentation, quotes, naming, folder layout, test style and error handling.
   - Read `git log --oneline -30` for commit message style, and look at branch names.
   - Read an existing `CLAUDE.md`, `AGENTS.md`, `CONTRIBUTING.md` or style docs.
+- **Git hosting (both modes).** Find the default branch (`git symbolic-ref refs/remotes/origin/HEAD`) and read `.github/` if present: PR templates, `CODEOWNERS`, workflows. If the GitHub CLI is installed and signed in, read (read-only) the repository's merge settings and branch protection: `gh repo view --json defaultBranchRef,squashMergeAllowed,mergeCommitAllowed,rebaseMergeAllowed,deleteBranchOnMerge`, and `gh api repos/{owner}/{repo}/branches/<default>/protection` (a 404 means no protection).
 
 ### 2. Research each technology
 For each language and framework, find and note (with sources):
@@ -51,7 +52,9 @@ Use AskUserQuestion only for genuine choices, up to 4 per call, recommended opti
 - Formatter and linter choice where there's more than one mainstream option
 - Line length, quote style (only if the formatter leaves it open)
 - Folder structure: by feature/module vs by layer
-- Commit convention (for example Conventional Commits) and branching model (trunk-based vs GitFlow)
+- Commit convention (for example Conventional Commits) and branching model (recommend short-lived feature branches off `main`, one OpenSpec change per branch and PR, over GitFlow, unless the project ships versioned releases that need release branches)
+- Merge strategy. Recommend **squash**: one commit per change on `main`, reliable `git bisect`, and messy TDD history (red-test commits) never reaches `main`. Merge commits keep full history but add noise; rebase-and-merge keeps a linear history but only works with curated commits.
+- Review and merge policy. Default: agents review with comment-only reviews (they share the author's GitHub account, and GitHub doesn't let authors approve their own PRs); a human gives the explicit go-ahead for every merge.
 - Language for identifiers and comments (English vs Portuguese). Recommend English for code and the team's language for docs, but domain terms from `agreed_terms.md` must be consistent.
 
 In brownfield, don't ask about things the codebase already settles; just document them.
@@ -100,8 +103,17 @@ Keep it scannable: short rules, examples where they help, no essays. Use this st
 ## Configuration and secrets
 - Env vars / config files, no secrets in the repo, .env.example
 
-## Git and collaboration
-- Commit message format, branch naming, PR size and checklist, code review rules
+## Git workflow
+<!-- The implementation, review and ship skills read this section. Keep every key below. -->
+- **Default branch:** `main` (protected; no direct commits)
+- **Branches:** short-lived, created from up-to-date `origin/main`, one OpenSpec change per branch. Name: `<type>/<change-id>` with type `feat | fix | docs | refactor | chore | test`
+- **Commits:** Conventional Commits, `<type>(<scope>): <description>`, mentioning the change-id in the body. Small and frequent; red-test commits are fine on feature branches because they're squashed on merge
+- **Pull requests:** opened as **draft** at the start of the work, marked ready when done. Target size ≤ ~400 changed lines (larger means the change should be split). Body from `.github/pull_request_template.md`. CI must pass
+- **Review:** agent reviews are comment-only (`gh pr review --comment`) with inline comments; findings are resolved by new commits on the branch, never by force-pushing reviewed commits away
+- **Merge:** strategy `squash` | `merge` | `rebase`; squash title `<type>(<scope>): <description> (<change-id>)`; branch must be up to date with `main` (rebase, then `git push --force-with-lease`, only on the feature branch); delete the branch after merging
+- **Merge approval:** a human gives the explicit go-ahead for every merge
+- **Review reports:** `reviews/` holds local copies of agent review reports and is listed in `.gitignore`; the PR review is the record
+- **Never:** force-push to `main`, commit secrets or `.env` files, merge with failing CI, rewrite history others have pulled
 
 ## Security and compliance
 - Input validation, dependency scanning, logging without personal data (LGPD), etc.
@@ -124,7 +136,13 @@ Keep it scannable: short rules, examples where they help, no essays. Use this st
 
 ### 5. Wire it in (offer, don't force)
 - Offer to create or update the enforcement files from the snippets (`.editorconfig`, linter and formatter config, pre-commit, a CI lint step). In brownfield, only add what's missing; never change existing settings without the user's approval.
+- Offer to set up the GitHub side of the Git workflow. In brownfield, only add what's missing:
+  - `.github/pull_request_template.md` with: linked OpenSpec change, Why / What changes, scenario → test table, checklist (tests, lint, types, conventions, no secrets or personal data), review report link
+  - `.github/CODEOWNERS`, if the user names owners
+  - A CI workflow (`.github/workflows/ci.yml`) running the formatter check, linter, type checker and tests on pull requests
+  - Repository merge settings and branch protection for `main`, through `gh api` (for example squash merge only, delete branch on merge, require pull requests and passing status checks, no force pushes). These change the repository's settings: show the exact settings and commands, and run them only after the user confirms. They need admin rights; if the call is refused, give the user the settings to apply on GitHub themselves. Don't require approving reviews unless a human reviewer other than the author exists.
 - Offer to add a line to the agent instructions file (`CLAUDE.md`, `AGENTS.md` or `GEMINI.md`, whichever the project uses; create it if needed): `Follow project-conventions.md for code style, structure and git conventions.`
+- Planning documents (`scope`, `agreed_terms.md`, `backlog.md`, `tech-stack.md`, `project-conventions.md`) go through the same workflow: offer to commit them on a `docs/<topic>` branch and open a PR for the user to merge.
 - Add a dated entry to the scope's `## Decisions log` if a scope file exists.
 
 ### 6. Report

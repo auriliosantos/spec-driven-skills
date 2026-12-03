@@ -2,6 +2,8 @@
 
 Eight agent skills that take a project from a **scope document** to **tested, reviewed, spec-driven code merged through GitHub pull requests**. Each skill does one step, writes its result to a markdown file (or a branch and PR), and the next skill reads it.
 
+The repository also holds a standalone skill, [`pii-safe-analysis`](#pii-safe-analysis), for analyzing spreadsheets with personal data the agent never gets to see.
+
 They follow the open [Agent Skills](https://agentskills.io) format (`SKILL.md` folders), so they work in **Claude Code**, **OpenAI Codex**, **Google Antigravity (`agy`)** and **OpenCode**.
 
 ```
@@ -35,6 +37,28 @@ scope.md
 | 8 | [`ship-change`](skills/ship-change/SKILL.md) | Checks that the PR is ready: current review verdict, CI, unresolved threads, up to date with `main`, OpenSpec valid, and whether the README needs updating (if so, it drafts the update for your approval). Shows you the results and the exact squash commit, and waits for **your explicit go-ahead**. Then it archives the OpenSpec change, merges (squash by default), deletes the branch and updates the plan. Never bypasses branch protection. Only runs when you call it. | Merged PR, archived change |
 
 **Shared principles:** the skills propose and you decide. Nothing is applied without your confirmation, and nothing reaches `main` without your explicit go-ahead. Content is never silently dropped, and every decision goes into a `## Decisions log` in the scope. Output follows the language of your scope (e.g. Portuguese), while OpenSpec keywords stay in English.
+
+## pii-safe-analysis
+
+| Skill | What it does | Output |
+|---|---|---|
+| [`pii-safe-analysis`](skills/pii-safe-analysis/SKILL.md) | Writes statistical analysis scripts for a CSV or XLSX with personal data (patients, employees, customers) **that the agent can never read**. The data lives on a separate Windows account. The agent works from header names, or from a profile with types and value *shapes* (`99/99/9999`) but no values. It tests each script on synthetic data, and you run it on the data account. Every script drops PII before building results, shows groups under 5 people as `<5`, and ends with a check that scans the outputs for CPF, CNS, email, phone and CEP patterns and for raw values of the PII columns. You copy back only results you've approved. | `analysis_<slug>.py`, aggregate results (`summary.md`, `results.json`, charts) |
+
+How it keeps PII away from the agent:
+
+- **Separate accounts.** The agent runs on a standard (non-admin) Windows user. The data sits in another account's profile, which Windows permissions keep it out of.
+- **You carry everything across.** Scripts go one way and checked results come back. The agent never runs anything against real data.
+- **Checks on your side.** You review a *copy* of each script before running it with `python -I`. The script's own check must print `CHECK OK` before you release results.
+- **Errors without values.** A failing script prints only the error type and line numbers, because pandas error messages often quote cell values.
+
+Setup takes about 15 minutes: see [SETUP-WINDOWS.md](skills/pii-safe-analysis/SETUP-WINDOWS.md). Then:
+
+```text
+> /pii-safe-analysis headers: prontuario; DataNascimento; sexo; nome_exame; dose_mci; data_exame; cidade
+```
+The agent confirms which columns are PII (here `prontuario` and `DataNascimento`) and asks how quasi-identifiers like `cidade` may appear. It asks what you want to know, for example dose by exam type and age band. It writes `to-admin\analysis_dose-by-age.py`, tests it on fake data and gives you the steps to run it on the data account. When you say the results are back, it reads only `to-claude\dose-by-age\` and reports.
+
+> This reduces risk but doesn't replace your institution's rules. With health data (LGPD, HIPAA, GDPR), confirm with your data protection officer whether even aggregate results may go to an external AI service.
 
 ## Example: using them together
 
@@ -131,6 +155,14 @@ cd ~/spec-driven-skills
 
 Tip: `.agents/skills/` in a project is read by Codex, Antigravity and OpenCode, so one project-level install serves all three.
 
+### Windows
+
+`install.sh` needs Bash (Git Bash or WSL). In plain PowerShell, copy the folders instead, e.g. for Claude Code:
+```powershell
+New-Item -ItemType Directory -Force $HOME\.claude\skills | Out-Null
+Copy-Item -Recurse skills\* $HOME\.claude\skills\
+```
+
 ### Claude Code
 
 **Option A: plugin marketplace** (versioned, updates with one command). In a Claude Code session:
@@ -191,6 +223,7 @@ OpenCode reads `~/.config/opencode/skills/` and `.opencode/skills/`. It **also**
 - Skills 1–4 work with any stack; skills 5, 6 and 8 assume an OpenSpec workflow. Skill 7 works on any git repo and uses whichever standards files exist.
 - **Clean context for reviews:** in Claude Code, `adversarial-review` runs as a forked subagent (`context: fork`) without your conversation history, with editing tools disabled. Other agents ignore those frontmatter fields, so run it in a fresh subagent or a new session.
 - **Merges only on request:** in Claude Code, `ship-change` has `disable-model-invocation: true`, so it only runs when you type `/ship-change`. In other agents the skill itself still refuses to merge without your explicit go-ahead.
+- `pii-safe-analysis` needs Python 3.9+ with `pandas` and `openpyxl` on the **data account** (`tabulate` for Markdown tables). The setup guide is written for Windows; the same idea works on Linux or macOS with two user accounts.
 
 ## Repository layout
 
@@ -200,6 +233,10 @@ OpenCode reads `~/.config/opencode/skills/` and `.opencode/skills/`. It **also**
   marketplace.json     # lets the repo act as its own marketplace
 skills/
   <skill-name>/SKILL.md
+  pii-safe-analysis/
+    SKILL.md
+    SETUP-WINDOWS.md   # account separation and folder permissions
+    scripts/pii_guard.py  # profile + output check, run on the data account
 install.sh             # symlink/copy installer for all four agents
 ```
 

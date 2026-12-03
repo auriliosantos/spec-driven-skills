@@ -92,6 +92,9 @@ Go through the diff with these questions:
 - Naming against conventions and `agreed_terms.md` (synonyms of agreed terms count)
 - Error handling, logging and typing per conventions; review-checklist items tools can't catch
 
+**Documentation**
+- Does the README (and the usage docs it links to) still describe the project correctly after this change: features, setup, requirements, configuration, commands, documented interfaces, paths? A missing update is Minor, or Major when the README's setup or usage instructions would now fail.
+
 **Brownfield**
 - Removed or changed existing behavior that the proposal doesn't call for; broken backward compatibility; existing conventions not followed
 

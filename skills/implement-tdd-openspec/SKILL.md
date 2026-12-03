@@ -108,6 +108,7 @@ The review posts a comment-only review on the PR and writes `reviews/<change-id>
 The user can skip the review explicitly. Record that in the PR body and in the step 7 report.
 
 ## 6. Hand off the pull request
+- If the change affects anything the README describes (features, setup, requirements, configuration, commands, documented interfaces, paths), update the affected README sections in the same PR, keeping its language and structure. Commit (`docs(readme): …`).
 - Update `implementation-plan.md` on the branch: status `in review`, with the PR link. Commit and push.
 - Update the PR body: final scenario → test table, review verdict with the report path, and any proposal changes made during implementation.
 - Make sure the PR is marked ready, not draft.

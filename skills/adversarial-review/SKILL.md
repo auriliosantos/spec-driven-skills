@@ -33,7 +33,7 @@ Review what changed as a skeptical, independent reviewer. Assume the change is w
 - Read files as they are at the PR head with `git show <headRefOid>:<path>`, so you never need to check anything out.
 - Run tests and tools locally only if the current checkout is exactly the PR head (`git rev-parse HEAD` equals `headRefOid` and the tree is clean). Otherwise use the PR's CI results (`gh pr checks <n>`) and say so under "Review limits".
 - Uncommitted local changes are not part of the PR. Ignore them, and mention them in "Review limits" if present.
-- Read the PR's earlier reviews and comments (`gh pr view <n> --comments`, or `gh api repos/{owner}/{repo}/pulls/<n>/reviews`) to detect a re-review (step 8).
+- Read the PR's earlier reviews and comments (`gh pr view <n> --comments`, or `gh api repos/{owner}/{repo}/pulls/<n>/reviews`) to detect a re-review (step 9).
 
 **Local mode (no PR)**
 - **Base:** if an argument is given, use it. If it's a change-id, also use that change's proposal and tasks. Otherwise use `git merge-base <default-branch> HEAD` as the base, where the default branch is `main` or `master` (or what `git symbolic-ref refs/remotes/origin/HEAD` says).
